@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 다이어그램 생성기</title>
+
+  <!-- Mermaid -->
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <!-- PDF.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs" type="module" id="pdfjs-script"></script>
+  <!-- SheetJS -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #0f1117;
+      --bg2: #1a1d27;
+      --bg3: #252836;
+      --border: #2e3247;
+      --text: #e2e8f0;
+      --text2: #94a3b8;
+      --accent: #7c6af7;
+      --accent2: #a78bfa;
+      --success: #34d399;
+      --warn: #fbbf24;
+      --danger: #f87171;
+      --radius: 12px;
+    }
+    [data-theme="light"] {
+      --bg: #f8fafc;
+      --bg2: #ffffff;
+      --bg3: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --text2: #64748b;
+      --accent: #6d5ef5;
+      --accent2: #8b5cf6;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      transition: background 0.3s, color 0.3s;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 24px;
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border);
+    }
+    .logo { font-size: 20px; font-weight: 700; color: var(--accent2); letter-spacing: -0.5px; }
+    .logo span { color: var(--text2); font-weight: 400; }
+    .theme-toggle {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 20px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: all 0.2s;
+    }
+    .theme-toggle:hover { background: var(--accent); color: white; border-color: var(--accent); }
+
+    /* Layout */
+    .layout {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      height: calc(100vh - 61px);
+    }
+
+    /* Sidebar */
+    .sidebar {
+      background: var(--bg2);
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: var(--text2);
+      margin-bottom: 8px;
+    }
+
+    /* Input tabs */
+    .input-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .tab-btn {
+      padding: 6px 12px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      background: var(--bg3);
+      color: var(--text2);
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tab-btn.active, .tab-btn:hover {
+      background: var(--accent);
+      color: white;
+      border-color: var(--accent);
+    }
+
+    /* Input areas */
+    .input-panel { display: none; flex-direction: column; gap: 8px; }
+    .input-panel.active { display: flex; }
+
+    input[type="text"], input[type="url"], textarea {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 14px;
+      width: 100%;
+      outline: none;
+      transition: border 0.2s;
+    }
+    input:focus, textarea:focus { border-color: var(--accent); }
+    textarea { resize: vertical; min-height: 100px; font-family: inherit; }
+
+    /* Drop zone */
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      color: var(--text2);
+    }
+    .dropzone:hover, .dropzone.drag-over {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 8%, transparent);
+      color: var(--accent2);
+    }
+    .dropzone .icon { font-size: 28px; margin-bottom: 8px; }
+    .dropzone p { font-size: 13px; }
+    .dropzone small { font-size: 11px; color: var(--text2); }
+    input[type="file"] { display: none; }
+    .file-name {
+      font-size: 12px;
+      color: var(--success);
+      padding: 6px 10px;
+      background: color-mix(in srgb, var(--success) 10%, transparent);
+      border-radius: 6px;
+      margin-top: 6px;
+    }
+
+    /* Diagram type */
+    .type-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+    .type-btn {
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg3);
+      color: var(--text2);
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-align: center;
+    }
+    .type-btn:hover { border-color: var(--accent); color: var(--accent2); }
+    .type-btn.active { background: var(--accent); color: white; border-color: var(--accent); }
+    .type-btn .type-icon { font-size: 16px; display: block; margin-bottom: 3px; }
+
+    /* Generate button */
+    .gen-btn {
+      width: 100%;
+      padding: 13px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: white;
+      border: none;
+      border-radius: var(--radius);
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+    .gen-btn:hover { opacity: 0.9; }
+    .gen-btn:active { transform: scale(0.98); }
+    .gen-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Status */
+    .status {
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      display: none;
+    }
+    .status.info { background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent2); display: block; }
+    .status.error { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); display: block; }
+    .status.success { background: color-mix(in srgb, var(--success) 15%, transparent); color: var(--success); display: block; }
+
+    /* Main content */
+    .main {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 16px;
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border);
+    }
+    .toolbar-spacer { flex: 1; }
+    .tool-btn {
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg3);
+      color: var(--text2);
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tool-btn:hover { border-color: var(--accent); color: var(--accent2); }
+    .detected-type {
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-size: 12px;
+      background: color-mix(in srgb, var(--accent) 15%, transparent);
+      color: var(--accent2);
+    }
+
+    /* Panels */
+    .panel-tabs {
+      display: flex;
+      gap: 0;
+      padding: 0 16px;
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border);
+    }
+    .panel-tab {
+      padding: 10px 16px;
+      font-size: 13px;
+      cursor: pointer;
+      color: var(--text2);
+      border-bottom: 2px solid transparent;
+      transition: all 0.15s;
+    }
+    .panel-tab.active { color: var(--accent2); border-bottom-color: var(--accent); }
+
+    .panel-content {
+      flex: 1;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Diagram view */
+    #diagram-panel {
+      width: 100%;
+      height: 100%;
+      overflow: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    #diagram-output {
+      max-width: 100%;
+    }
+    #diagram-output svg {
+      max-width: 100%;
+      height: auto;
+    }
+
+    /* Empty state */
+    .empty-state {
+      text-align: center;
+      color: var(--text2);
+    }
+    .empty-state .big-icon { font-size: 64px; margin-bottom: 16px; opacity: 0.4; }
+    .empty-state h3 { font-size: 18px; margin-bottom: 8px; color: var(--text); }
+    .empty-state p { font-size: 14px; }
+
+    /* Code view */
+    #code-panel {
+      display: none;
+      height: 100%;
+    }
+    #code-panel textarea {
+      width: 100%;
+      height: 100%;
+      border-radius: 0;
+      border: none;
+      font-family: 'JetBrains Mono', 'Fira Code', monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      resize: none;
+      background: var(--bg);
+    }
+
+    /* Loading spinner */
+    .spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-radius: 50%;
+      border-top-color: white;
+      animation: spin 0.6s linear infinite;
+      margin-right: 8px;
+      vertical-align: middle;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">AI 다이어그램 <span>생성기</span></div>
+  <button class="theme-toggle" onclick="toggleTheme()">🌙 다크</button>
+</header>
+
+<div class="layout">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+
+    <!-- Input type tabs -->
+    <div>
+      <div class="section-title">입력 방식</div>
+      <div class="input-tabs">
+        <button class="tab-btn active" onclick="switchTab('youtube')">▶ YouTube</button>
+        <button class="tab-btn" onclick="switchTab('url')">🔗 URL</button>
+        <button class="tab-btn" onclick="switchTab('pdf')">📄 PDF</button>
+        <button class="tab-btn" onclick="switchTab('image')">🖼 이미지</button>
+        <button class="tab-btn" onclick="switchTab('excel')">📊 Excel</button>
+        <button class="tab-btn" onclick="switchTab('txt')">📝 TXT</button>
+        <button class="tab-btn" onclick="switchTab('text')">✏️ 직접입력</button>
+      </div>
+
+      <!-- YouTube -->
+      <div class="input-panel active" id="panel-youtube">
+        <input type="url" id="youtube-url" placeholder="https://www.youtube.com/watch?v=..." />
+        <small style="color:var(--text2);font-size:11px;">자막이 있는 영상만 지원됩니다.</small>
+      </div>
+
+      <!-- URL -->
+      <div class="input-panel" id="panel-url">
+        <input type="url" id="web-url" placeholder="https://example.com/article" />
+      </div>
+
+      <!-- PDF -->
+      <div class="input-panel" id="panel-pdf">
+        <div class="dropzone" id="pdf-dropzone" onclick="document.getElementById('pdf-file').click()">
+          <div class="icon">📄</div>
+          <p>PDF 파일을 드래그하거나 클릭하세요</p>
+        </div>
+        <input type="file" id="pdf-file" accept=".pdf" onchange="handleFileSelect('pdf', this)" />
+        <div class="file-name" id="pdf-filename" style="display:none"></div>
+      </div>
+
+      <!-- Image -->
+      <div class="input-panel" id="panel-image">
+        <div class="dropzone" id="image-dropzone" onclick="document.getElementById('image-file').click()">
+          <div class="icon">🖼</div>
+          <p>이미지를 드래그하거나 클릭하세요</p>
+          <small>JPG, PNG, WebP, GIF 지원</small>
+        </div>
+        <input type="file" id="image-file" accept="image/*" onchange="handleFileSelect('image', this)" />
+        <div class="file-name" id="image-filename" style="display:none"></div>
+        <textarea id="image-extra" placeholder="이미지 설명 보조 텍스트 (선택사항)" style="min-height:60px"></textarea>
+      </div>
+
+      <!-- Excel -->
+      <div class="input-panel" id="panel-excel">
+        <div class="dropzone" id="excel-dropzone" onclick="document.getElementById('excel-file').click()">
+          <div class="icon">📊</div>
+          <p>Excel/CSV 파일을 드래그하거나 클릭하세요</p>
+          <small>.xlsx, .xls, .csv 지원</small>
+        </div>
+        <input type="file" id="excel-file" accept=".xlsx,.xls,.csv" onchange="handleFileSelect('excel', this)" />
+        <div class="file-name" id="excel-filename" style="display:none"></div>
+      </div>
+
+      <!-- TXT -->
+      <div class="input-panel" id="panel-txt">
+        <div class="dropzone" id="txt-dropzone" onclick="document.getElementById('txt-file').click()">
+          <div class="icon">📝</div>
+          <p>텍스트 파일을 드래그하거나 클릭하세요</p>
+          <small>.txt, .md 지원</small>
+        </div>
+        <input type="file" id="txt-file" accept=".txt,.md" onchange="handleFileSelect('txt', this)" />
+        <div class="file-name" id="txt-filename" style="display:none"></div>
+      </div>
+
+      <!-- Direct text -->
+      <div class="input-panel" id="panel-text">
+        <textarea id="direct-text" placeholder="내용을 여기에 붙여넣거나 입력하세요..." style="min-height:140px"></textarea>
+      </div>
+    </div>
+
+    <!-- Diagram type -->
+    <div>
+      <div class="section-title">다이어그램 타입</div>
+      <div class="type-grid">
+        <button class="type-btn active" data-type="auto" onclick="selectType('auto')">
+          <span class="type-icon">✨</span>자동 선택
+        </button>
+        <button class="type-btn" data-type="mindmap" onclick="selectType('mindmap')">
+          <span class="type-icon">🧠</span>마인드맵
+        </button>
+        <button class="type-btn" data-type="flowchart" onclick="selectType('flowchart')">
+          <span class="type-icon">🔀</span>플로우차트
+        </button>
+        <button class="type-btn" data-type="timeline" onclick="selectType('timeline')">
+          <span class="type-icon">📅</span>타임라인
+        </button>
+      </div>
+    </div>
+
+    <!-- Status -->
+    <div class="status" id="status-msg"></div>
+
+    <!-- Generate -->
+    <button class="gen-btn" id="gen-btn" onclick="generate()">
+      ✨ 다이어그램 생성
+    </button>
+
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+    <div class="toolbar">
+      <span class="detected-type" id="detected-type" style="display:none"></span>
+      <div class="toolbar-spacer"></div>
+      <button class="tool-btn" onclick="downloadSVG()">⬇ SVG 저장</button>
+      <button class="tool-btn" onclick="downloadPNG()">⬇ PNG 저장</button>
+    </div>
+
+    <div class="panel-tabs">
+      <div class="panel-tab active" onclick="switchPanel('diagram', this)">미리보기</div>
+      <div class="panel-tab" onclick="switchPanel('code', this)">코드 편집</div>
+    </div>
+
+    <div class="panel-content">
+      <div id="diagram-panel">
+        <div class="empty-state">
+          <div class="big-icon">🗺️</div>
+          <h3>다이어그램이 여기에 표시됩니다</h3>
+          <p>왼쪽에서 콘텐츠를 입력하고 생성 버튼을 눌러보세요.</p>
+        </div>
+      </div>
+      <div id="code-panel">
+        <textarea id="mermaid-code" placeholder="Mermaid 코드가 여기에 표시됩니다. 직접 수정 후 다시 렌더링할 수 있습니다."
+          oninput="scheduleRender()"></textarea>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script type="module">
+  // PDF.js worker 설정
+  import * as pdfjsLib from 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs';
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs';
+  window.pdfjsLib = pdfjsLib;
+</script>
+
+<script>
+  // State
+  let currentTab = 'youtube';
+  let currentType = 'auto';
+  let fileData = {}; // { pdf: {text}, image: {base64, mediaType}, excel: {text}, txt: {text} }
+  let renderTimer = null;
+
+  // Mermaid init
+  function initMermaid() {
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: isDark ? 'dark' : 'default',
+      securityLevel: 'loose',
+      mindmap: { padding: 20 },
+    });
+  }
+  initMermaid();
+
+  // Theme toggle
+  window.toggleTheme = function () {
+    const html = document.documentElement;
+    const isDark = html.getAttribute('data-theme') === 'dark';
+    html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+    document.querySelector('.theme-toggle').textContent = isDark ? '☀️ 라이트' : '🌙 다크';
+    initMermaid();
+    const code = document.getElementById('mermaid-code').value;
+    if (code) renderMermaid(code);
+  };
+
+  // Tab switching
+  window.switchTab = function (tab) {
+    currentTab = tab;
+    document.querySelectorAll('.input-panel').forEach(p => p.classList.remove('active'));
+    document.getElementById(`panel-${tab}`).classList.add('active');
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    event.target.classList.add('active');
+  };
+
+  // Diagram type selection
+  window.selectType = function (type) {
+    currentType = type;
+    document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('active'));
+    document.querySelector(`[data-type="${type}"]`).classList.add('active');
+  };
+
+  // Panel switching
+  window.switchPanel = function (panel, el) {
+    document.querySelectorAll('.panel-tab').forEach(t => t.classList.remove('active'));
+    el.classList.add('active');
+    if (panel === 'diagram') {
+      document.getElementById('diagram-panel').style.display = 'flex';
+      document.getElementById('code-panel').style.display = 'none';
+    } else {
+      document.getElementById('diagram-panel').style.display = 'none';
+      document.getElementById('code-panel').style.display = 'block';
+    }
+  };
+
+  // File handling
+  window.handleFileSelect = function (type, input) {
+    const file = input.files[0];
+    if (!file) return;
+    document.getElementById(`${type}-filename`).textContent = `📎 ${file.name}`;
+    document.getElementById(`${type}-filename`).style.display = 'block';
+
+    if (type === 'image') {
+      readAsBase64(file).then(({ base64, mediaType }) => {
+        fileData.image = { base64, mediaType };
+      });
+    } else if (type === 'pdf') {
+      extractPDF(file).then(text => { fileData.pdf = { text }; });
+    } else if (type === 'excel') {
+      extractExcel(file).then(text => { fileData.excel = { text }; });
+    } else if (type === 'txt') {
+      readAsText(file).then(text => { fileData.txt = { text }; });
+    }
+  };
+
+  // Setup drag & drop
+  ['pdf', 'image', 'excel', 'txt'].forEach(type => {
+    const zone = document.getElementById(`${type}-dropzone`);
+    if (!zone) return;
+    zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+    zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+    zone.addEventListener('drop', e => {
+      e.preventDefault();
+      zone.classList.remove('drag-over');
+      const file = e.dataTransfer.files[0];
+      if (file) {
+        const input = document.getElementById(`${type}-file`);
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        input.files = dt.files;
+        window.handleFileSelect(type, input);
+      }
+    });
+  });
+
+  // File readers
+  function readAsBase64(file) {
+    return new Promise(resolve => {
+      const reader = new FileReader();
+      reader.onload = e => {
+        const result = e.target.result; // data:image/jpeg;base64,xxx
+        const [header, base64] = result.split(',');
+        const mediaType = header.match(/:(.*?);/)[1];
+        resolve({ base64, mediaType });
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function readAsText(file) {
+    return new Promise(resolve => {
+      const reader = new FileReader();
+      reader.onload = e => resolve(e.target.result);
+      reader.readAsText(file, 'UTF-8');
+    });
+  }
+
+  async function extractPDF(file) {
+    setStatus('info', 'PDF 텍스트 추출 중...');
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let text = '';
+      for (let i = 1; i <= Math.min(pdf.numPages, 20); i++) {
+        const page = await pdf.getPage(i);
+        const content = await page.getTextContent();
+        text += content.items.map(item => item.str).join(' ') + '\n';
+      }
+      setStatus('success', `PDF ${pdf.numPages}페이지 추출 완료`);
+      return text;
+    } catch (e) {
+      setStatus('error', `PDF 추출 실패: ${e.message}`);
+      return '';
+    }
+  }
+
+  function extractExcel(file) {
+    return new Promise(resolve => {
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const wb = XLSX.read(e.target.result, { type: 'array' });
+          let text = '';
+          wb.SheetNames.forEach(name => {
+            const ws = wb.Sheets[name];
+            text += `[시트: ${name}]\n`;
+            text += XLSX.utils.sheet_to_csv(ws) + '\n\n';
+          });
+          resolve(text);
+        } catch (err) {
+          resolve('');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  // Status helper
+  function setStatus(type, msg) {
+    const el = document.getElementById('status-msg');
+    el.className = `status ${type}`;
+    el.textContent = msg;
+  }
+
+  // Main generate function
+  window.generate = async function () {
+    const btn = document.getElementById('gen-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>분석 중...';
+    setStatus('info', '콘텐츠를 준비하는 중...');
+
+    try {
+      let text = '';
+      let imageBase64 = null;
+      let imageMediaType = null;
+
+      if (currentTab === 'youtube') {
+        const url = document.getElementById('youtube-url').value.trim();
+        if (!url) throw new Error('YouTube URL을 입력하세요.');
+        setStatus('info', '유튜브 자막 가져오는 중...');
+        const res = await fetch('/api/youtube', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        text = data.text;
+
+      } else if (currentTab === 'url') {
+        const url = document.getElementById('web-url').value.trim();
+        if (!url) throw new Error('URL을 입력하세요.');
+        setStatus('info', '웹 페이지 본문 추출 중...');
+        const res = await fetch('/api/url', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        text = data.text;
+
+      } else if (currentTab === 'pdf') {
+        if (!fileData.pdf?.text) throw new Error('PDF 파일을 먼저 선택하세요.');
+        text = fileData.pdf.text;
+
+      } else if (currentTab === 'image') {
+        if (!fileData.image?.base64) throw new Error('이미지를 먼저 선택하세요.');
+        imageBase64 = fileData.image.base64;
+        imageMediaType = fileData.image.mediaType;
+        text = document.getElementById('image-extra').value.trim();
+
+      } else if (currentTab === 'excel') {
+        if (!fileData.excel?.text) throw new Error('Excel 파일을 먼저 선택하세요.');
+        text = fileData.excel.text;
+
+      } else if (currentTab === 'txt') {
+        if (!fileData.txt?.text) throw new Error('TXT 파일을 먼저 선택하세요.');
+        text = fileData.txt.text;
+
+      } else if (currentTab === 'text') {
+        text = document.getElementById('direct-text').value.trim();
+        if (!text) throw new Error('텍스트를 입력하세요.');
+      }
+
+      setStatus('info', 'Claude AI가 다이어그램을 생성하는 중...');
+      btn.innerHTML = '<span class="spinner"></span>다이어그램 생성 중...';
+
+      const res = await fetch('/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, diagramType: currentType, imageBase64, imageMediaType }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+
+      document.getElementById('mermaid-code').value = data.mermaidCode;
+      await renderMermaid(data.mermaidCode);
+
+      const typeLabel = { mindmap: '마인드맵', flowchart: '플로우차트', timeline: '타임라인', graph: '계층 트리', unknown: '다이어그램' };
+      const detectedEl = document.getElementById('detected-type');
+      detectedEl.textContent = typeLabel[data.detectedType] || '다이어그램';
+      detectedEl.style.display = 'inline';
+
+      setStatus('success', '다이어그램 생성 완료!');
+      switchPanel('diagram', document.querySelectorAll('.panel-tab')[0]);
+
+    } catch (e) {
+      setStatus('error', e.message);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '✨ 다이어그램 생성';
+    }
+  };
+
+  // Mermaid rendering
+  async function renderMermaid(code) {
+    const output = document.getElementById('diagram-output') || createDiagramOutput();
+    try {
+      const { svg } = await mermaid.render('mermaid-svg-' + Date.now(), code);
+      output.innerHTML = svg;
+    } catch (e) {
+      output.innerHTML = `<div style="color:var(--danger);padding:20px;font-size:13px;">렌더링 오류: ${e.message}<br><br>코드 탭에서 수정해보세요.</div>`;
+    }
+  }
+
+  function createDiagramOutput() {
+    const panel = document.getElementById('diagram-panel');
+    panel.innerHTML = '';
+    const div = document.createElement('div');
+    div.id = 'diagram-output';
+    panel.appendChild(div);
+    return div;
+  }
+
+  // Code editor auto-render
+  window.scheduleRender = function () {
+    clearTimeout(renderTimer);
+    renderTimer = setTimeout(() => {
+      const code = document.getElementById('mermaid-code').value;
+      if (code) renderMermaid(code);
+    }, 800);
+  };
+
+  // Download SVG
+  window.downloadSVG = function () {
+    const svg = document.querySelector('#diagram-output svg');
+    if (!svg) return alert('먼저 다이어그램을 생성하세요.');
+    const blob = new Blob([svg.outerHTML], { type: 'image/svg+xml' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'diagram.svg';
+    a.click();
+  };
+
+  // Download PNG
+  window.downloadPNG = function () {
+    const svg = document.querySelector('#diagram-output svg');
+    if (!svg) return alert('먼저 다이어그램을 생성하세요.');
+    const canvas = document.createElement('canvas');
+    const scale = 2;
+    const bbox = svg.getBoundingClientRect();
+    canvas.width = bbox.width * scale;
+    canvas.height = bbox.height * scale;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
+    const img = new Image();
+    const svgBlob = new Blob([svg.outerHTML], { type: 'image/svg+xml;charset=utf-8' });
+    img.onload = () => {
+      ctx.drawImage(img, 0, 0);
+      const a = document.createElement('a');
+      a.href = canvas.toDataURL('image/png');
+      a.download = 'diagram.png';
+      a.click();
+    };
+    img.src = URL.createObjectURL(svgBlob);
+  };
+</script>
+</body>
+</html>

@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 다이어그램 뷰어</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --bg2: #1a1d27;
+      --bg3: #252836;
+      --border: #2e3247;
+      --text: #e2e8f0;
+      --text2: #94a3b8;
+      --accent: #7c6af7;
+      --accent2: #a78bfa;
+      --success: #34d399;
+      --danger: #f87171;
+      --radius: 12px;
+    }
+    [data-theme="light"] {
+      --bg: #f8fafc;
+      --bg2: #ffffff;
+      --bg3: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --text2: #64748b;
+      --accent: #6d5ef5;
+      --accent2: #8b5cf6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      transition: background 0.3s, color 0.3s;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 24px;
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+    }
+    .logo { font-size: 17px; font-weight: 700; color: var(--accent2); white-space: nowrap; }
+    .title-text {
+      flex: 1;
+      font-size: 14px;
+      color: var(--text2);
+      font-style: italic;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .header-btns { display: flex; gap: 8px; }
+    .btn {
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg3);
+      color: var(--text2);
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent2); }
+    .btn.primary { background: var(--accent); color: white; border-color: var(--accent); }
+    .btn.primary:hover { opacity: 0.85; }
+
+    .tabs {
+      display: flex;
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+    }
+    .tab {
+      padding: 10px 16px;
+      font-size: 13px;
+      cursor: pointer;
+      color: var(--text2);
+      border-bottom: 2px solid transparent;
+      transition: all 0.15s;
+    }
+    .tab.active { color: var(--accent2); border-bottom-color: var(--accent); }
+
+    .content { flex: 1; display: flex; overflow: hidden; }
+
+    /* Diagram panel */
+    #view-panel {
+      flex: 1;
+      display: flex;
+      align-items: stretch;
+      justify-content: stretch;
+      padding: 24px;
+      overflow: auto;
+    }
+    #diagram-wrap {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #diagram-wrap svg {
+      width: 100% !important;
+      height: 100% !important;
+      min-height: 400px;
+    }
+
+    /* Code panel */
+    #code-panel {
+      flex: 1;
+      display: none;
+      flex-direction: column;
+    }
+    #code-panel textarea {
+      flex: 1;
+      background: var(--bg);
+      border: none;
+      color: var(--text);
+      font-family: 'JetBrains Mono', 'Fira Code', monospace;
+      font-size: 13px;
+      line-height: 1.7;
+      padding: 20px 24px;
+      resize: none;
+      outline: none;
+    }
+    .code-actions {
+      padding: 10px 16px;
+      background: var(--bg2);
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 8px;
+    }
+
+    /* Empty state */
+    .empty {
+      text-align: center;
+      color: var(--text2);
+    }
+    .empty .icon { font-size: 60px; margin-bottom: 16px; opacity: 0.35; }
+    .empty h3 { font-size: 18px; color: var(--text); margin-bottom: 8px; }
+    .empty p { font-size: 14px; line-height: 1.6; }
+
+    /* Error */
+    .error-box {
+      background: color-mix(in srgb, var(--danger) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
+      color: var(--danger);
+      padding: 16px 20px;
+      border-radius: var(--radius);
+      font-size: 13px;
+      max-width: 600px;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🗺️ 다이어그램</div>
+  <div class="title-text" id="diagram-title">Claude가 생성한 다이어그램이 여기에 표시됩니다</div>
+  <div class="header-btns">
+    <button class="btn" onclick="toggleTheme()" id="theme-btn">🌙 다크</button>
+    <button class="btn" onclick="downloadSVG()">⬇ SVG</button>
+    <button class="btn" onclick="downloadPNG()">⬇ PNG</button>
+  </div>
+</header>
+
+<div class="tabs">
+  <div class="tab active" onclick="showTab('view', this)">미리보기</div>
+  <div class="tab" onclick="showTab('code', this)">코드 편집</div>
+</div>
+
+<div class="content">
+  <div id="view-panel">
+    <div class="empty">
+      <div class="icon">🗺️</div>
+      <h3>다이어그램 준비 중</h3>
+      <p>Claude에게 유튜브 URL, PDF, 텍스트 등을 주면<br>분석해서 이 뷰어에 바로 그려드립니다.</p>
+    </div>
+  </div>
+
+  <div id="code-panel">
+    <textarea id="mermaid-code" placeholder="Mermaid 코드..." oninput="scheduleRender()"></textarea>
+    <div class="code-actions">
+      <button class="btn primary" onclick="renderNow()">▶ 렌더링</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── 이 변수를 Claude가 채워넣습니다 ──────────────────────
+  const DIAGRAM_TITLE = '테스트 마인드맵';
+  const MERMAID_CODE = `mindmap
+  root((AI 다이어그램 생성기))
+    입력 방식
+      YouTube URL
+      PDF 파일
+      이미지
+      Excel / CSV
+      텍스트 직접입력
+    출력 타입
+      마인드맵
+      플로우차트
+      타임라인
+      계층 트리
+    기능
+      SVG 저장
+      PNG 저장
+      코드 직접 편집
+      다크/라이트 테마`;
+  // ──────────────────────────────────────────────────────────
+
+  let renderTimer = null;
+  let isDark = true;
+
+  function initMermaid() {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: isDark ? 'dark' : 'default',
+      securityLevel: 'loose',
+    });
+  }
+
+  async function renderMermaid(code) {
+    const panel = document.getElementById('view-panel');
+    if (!code?.trim()) return;
+    try {
+      const id = 'mg' + Date.now();
+      const { svg } = await mermaid.render(id, code.trim());
+      panel.innerHTML = `<div id="diagram-wrap">${svg}</div>`;
+    } catch (e) {
+      panel.innerHTML = `<div class="error-box">렌더링 오류: ${e.message}<br><br>코드 탭에서 수정해보세요.</div>`;
+    }
+  }
+
+  function showTab(tab, el) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('view-panel').style.display = tab === 'view' ? 'flex' : 'none';
+    document.getElementById('code-panel').style.display = tab === 'code' ? 'flex' : 'none';
+  }
+
+  function scheduleRender() {
+    clearTimeout(renderTimer);
+    renderTimer = setTimeout(renderNow, 700);
+  }
+
+  function renderNow() {
+    const code = document.getElementById('mermaid-code').value;
+    renderMermaid(code);
+  }
+
+  function toggleTheme() {
+    isDark = !isDark;
+    document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+    document.getElementById('theme-btn').textContent = isDark ? '🌙 다크' : '☀️ 라이트';
+    initMermaid();
+    renderNow();
+  }
+
+  function downloadSVG() {
+    const svg = document.querySelector('#diagram-wrap svg');
+    if (!svg) return alert('다이어그램이 없습니다.');
+    const blob = new Blob([svg.outerHTML], { type: 'image/svg+xml' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (DIAGRAM_TITLE || 'diagram') + '.svg';
+    a.click();
+  }
+
+  function downloadPNG() {
+    const svg = document.querySelector('#diagram-wrap svg');
+    if (!svg) return alert('다이어그램이 없습니다.');
+    const scale = 2;
+    const bbox = svg.getBoundingClientRect();
+    const canvas = document.createElement('canvas');
+    canvas.width = bbox.width * scale;
+    canvas.height = bbox.height * scale;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
+    const img = new Image();
+    img.onload = () => {
+      ctx.drawImage(img, 0, 0);
+      const a = document.createElement('a');
+      a.href = canvas.toDataURL('image/png');
+      a.download = (DIAGRAM_TITLE || 'diagram') + '.png';
+      a.click();
+    };
+    img.src = URL.createObjectURL(new Blob([svg.outerHTML], { type: 'image/svg+xml;charset=utf-8' }));
+  }
+
+  // 초기 로드
+  initMermaid();
+  if (MERMAID_CODE.trim()) {
+    if (DIAGRAM_TITLE) document.getElementById('diagram-title').textContent = DIAGRAM_TITLE;
+    document.getElementById('mermaid-code').value = MERMAID_CODE;
+    renderMermaid(MERMAID_CODE);
+  }
+</script>
+</body>
+</html>
