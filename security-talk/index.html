@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>해킹 사고와 보안 주식, 숫자로 읽기</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #fff; overflow: hidden; }
+  body { font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: #1F2430;
+         touch-action: pan-y pinch-zoom; -webkit-user-select: none; user-select: none; }
+  #bar { position: fixed; top: 0; left: 0; height: 4px; background: #D9483B; width: 0; transition: width .25s; z-index: 2; }
+  #stage { position: fixed; inset: 4px 0 44px 0; display: flex; align-items: center; justify-content: center; }
+  #slide { max-width: 100%; max-height: 100%; width: auto; height: auto; aspect-ratio: 16 / 9; object-fit: contain;
+           box-shadow: 0 1px 6px rgba(0,0,0,.12); background: #fff; }
+  #foot { position: fixed; left: 0; right: 0; bottom: 0; height: 44px; display: flex; align-items: center; justify-content: center; gap: 18px; font-size: 16px; color: #6B7280; }
+  #foot button { border: 0; background: #F2F4F7; color: #1E3A5F; width: 40px; height: 32px; border-radius: 16px; font-size: 18px; cursor: pointer; }
+  #foot button:disabled { opacity: .35; cursor: default; }
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<div id="stage"><img id="slide" alt=""></div>
+<div id="foot">
+  <button id="prev" aria-label="이전 쪽">‹</button>
+  <span id="num">1 / 1</span>
+  <button id="next" aria-label="다음 쪽">›</button>
+</div>
+<script>
+// 슬라이드를 늘리면 slides/ 에 03.webp 식으로 넣고 이 목록에 한 줄 추가
+const SLIDES = [
+  ["01.webp", "표지: 해킹 사고와 보안 주식, 숫자로 읽기"],
+  ["02.webp", "목차: 오늘 볼 길"],
+  ["03.webp", "1부 최근 한국 해킹 사건"],
+  ["04.webp", "해킹 신고, 2년 새 계단처럼 늘었다"],
+  ["05.webp", "2025년, 통신사부터 서점까지"],
+  ["06.webp", "쿠팡 3,755만 명 vs KT 368명, 약 10만 배"],
+  ["07.webp", "쿠팡과 KT, 구멍은 '기본 관리'에 있었다"],
+  ["08.webp", "과징금, 2년 새 약 12배"],
+  ["09.webp", "선언했다고 다 갖춘 건 아니다"],
+  ["10.webp", "2부 해킹의 원인과 문제점"],
+  ["11.webp", "들어와서 옆 컴퓨터로 번지기까지 98분 → 29분"],
+  ["12.webp", "공격은 분 단위, 구멍 막기는 일 단위"],
+  ["13.webp", "해킹이 공장과 돈을 멈춘다"],
+  ["14.webp", "한국 경찰청도 함께 쓴 랜섬웨어 경보"],
+  ["15.webp", "3부 보안 산업이 커지는 이유"],
+  ["16.webp", "세계 보안 지출, 삼성전자 석 달 매출의 약 2배"],
+  ["17.webp", "미국이 절반 가까이, 돈과 정보가 많은 곳이 많이 쓴다"],
+  ["18.webp", "쿠팡: 보안 투자 1,349억, 과징금 6,246억"],
+  ["19.webp", "공격은 빠르고, 지킬 사람은 모자라다"],
+  ["20.webp", "한국 보안 매출 18.6조, 약 60%는 물리보안"],
+  ["21.webp", "4부 보안 산업 지도 한 장"],
+  ["22.webp", "보안 기술 8가지, 집 한 채로 보면"],
+  ["23.webp", "회사망 안에 있어도 믿지 않는다"],
+  ["24.webp", "제로 트러스트는 제품 이름이 아니라 운영 방식"],
+  ["25.webp", "지금 훔쳐 두고, 나중에 푼다"],
+  ["26.webp", "5부 AI가 바꾸는 보안"],
+  ["27.webp", "AI는 공격을 '새롭게'보다 '빠르게' 만든다"],
+  ["28.webp", "AI 모델 하나가 긴급 회의를 연달아 불렀다"],
+  ["29.webp", "같은 AI 이야기가 주가를 위로도, 아래로도"],
+  ["30.webp", "AI 보안 예산, 2년 새 2.75배 (가트너 전망)"],
+  ["31.webp", "6부 미국 보안 주식 + 인수합병"],
+  ["32.webp", "한 분야에서 시작해 옆 분야로 넓힌다"],
+  ["33.webp", "팔로알토 석 달 매출 4.6조, 네이버보다 크다"],
+  ["34.webp", "7곳 중 6곳이 업종 중간값 16%보다 빠르다"],
+  ["35.webp", "회사마다 먼저 보는 숫자가 다르다"],
+  ["36.webp", "보안 도구가 너무 많다 → 한 회사에 몰아 맡긴다"],
+  ["37.webp", "두 회사 연간 구독 매출 합계, 안랩 1년 매출의 50배"],
+  ["38.webp", "미국 사이버보안 ETF 5개, 1년 +34~64%"],
+  ["39.webp", "거래가 많은 곳, 많이 오른 곳 (후보 15개 중)"],
+  ["40.webp", "7부 한국 보안 주식"],
+  ["41.webp", "안랩 1년 매출 < 크라우드스트라이크 석 달 매출"],
+  ["42.webp", "분야마다 작은 회사가 따로 있다"],
+  ["43.webp", "라온시큐어 3분기 130억, 쪼개 보면 '1년 전과 비슷'"],
+  ["44.webp", "한국은 정부 규칙이, 미국은 기업 돈이 수요를 끈다"],
+  ["45.webp", "코스닥 1년 −19% 속, 상위 보안주는 +100% 넘게"],
+  ["46.webp", "8부 한국 정부 정책"],
+  ["47.webp", "2025년 사고 → 종합 대책 → 대부분 2027년 시행"],
+  ["48.webp", "공시 대상 약 4배, 보안 평가 공공기관 약 14배"],
+  ["49.webp", "정책 발표 ≠ 바로 매출"],
+  ["50.webp", "9부 보안 산업 실적 읽는 방법"],
+  ["51.webp", "구독 회사는 '앞으로 들어올 돈'을 먼저 본다"],
+  ["52.webp", "안랩: 뉴스로 오른 날은 다음 날 되돌렸다"],
+  ["53.webp", "지니언스: 사고 뒤 1년쯤 지나서야 매출이 늘었다"],
+  ["54.webp", "공공·금융 고객이 연말에 예산을 몰아 쓴다"],
+  ["55.webp", "팔로알토 +39%, 인수 몫 빼면 약 +25%"],
+  ["56.webp", "크라우드스트라이크: 회계 기준 적자, 회사 기준 4억 달러 흑자"],
+  ["57.webp", "기대가 높으면 작은 걱정에도 크게 흔들린다"],
+  ["58.webp", "보안 회사 소식을 볼 때 던질 질문 6개"],
+  ["59.webp", "10부 정리 + 조심할 점"],
+  ["60.webp", "보안은 사고 때 떠오르지만, 돈은 1년 뒤 4분기에 들어온다"],
+  ["61.webp", "숫자를 볼 때 조심할 4가지"],
+  ["62.webp", "질의응답"],
+];
+const N = SLIDES.length;
+const img = document.getElementById("slide"), num = document.getElementById("num"), bar = document.getElementById("bar");
+const prev = document.getElementById("prev"), next = document.getElementById("next");
+let cur = 1;
+function fromHash() { const n = parseInt(location.hash.slice(1), 10); return n >= 1 && n <= N ? n : 1; }
+function show(n) {
+  cur = Math.min(N, Math.max(1, n));
+  const [f, alt] = SLIDES[cur - 1];
+  img.src = "slides/" + f; img.alt = alt;
+  num.textContent = cur + " / " + N;
+  bar.style.width = (cur / N * 100) + "%";
+  prev.disabled = cur === 1; next.disabled = cur === N;
+  if (location.hash !== "#" + cur) history.replaceState(null, "", "#" + cur);
+  [cur + 1, cur - 1].forEach(k => { if (k >= 1 && k <= N) new Image().src = "slides/" + SLIDES[k - 1][0]; });
+}
+function go(d) { show(cur + d); }
+document.addEventListener("keydown", e => {
+  if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); go(1); }
+  else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); go(-1); }
+  else if (e.key === "Home") show(1); else if (e.key === "End") show(N);
+});
+prev.addEventListener("click", e => { e.stopPropagation(); go(-1); });
+next.addEventListener("click", e => { e.stopPropagation(); go(1); });
+// 탭: 화면 왼쪽 1/3 = 이전, 나머지 = 다음
+document.getElementById("stage").addEventListener("click", e => { go(e.clientX < window.innerWidth / 3 ? -1 : 1); });
+// 좌우 넘기기
+let sx = null, sy = null;
+document.addEventListener("touchstart", e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+document.addEventListener("touchend", e => {
+  if (sx === null) return;
+  const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+  if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { go(dx < 0 ? 1 : -1); e.preventDefault(); }
+  sx = null;
+});
+window.addEventListener("hashchange", () => show(fromHash()));
+show(fromHash());
+</script>
+</body>
+</html>
